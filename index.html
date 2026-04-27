@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Head Tilt Science Game</title>
+
+<style>
+body {
+  font-family: Arial;
+  text-align: center;
+  background: #eef;
+}
+
+video {
+  width: 260px;
+  border: 3px solid #333;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+
+#item {
+  font-size: 32px;
+  margin: 20px;
+}
+
+.choice {
+  font-size: 18px;
+  margin: 5px;
+}
+
+#result {
+  font-size: 22px;
+  margin-top: 10px;
+}
+
+#score {
+  font-size: 20px;
+  margin-top: 10px;
+  color: green;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🧠 Head Tilt Science Game</h1>
+<p>Tilt your head LEFT or RIGHT to answer!</p>
+
+<video id="video" autoplay playsinline></video>
+
+<div id="item">Loading...</div>
+
+<div class="choice">⬅️ LEFT = A</div>
+<div class="choice">➡️ RIGHT = B</div>
+
+<div id="result"></div>
+<div id="score">Score: 0</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/face-landmarks-detection"></script>
+
+<script>
+let video = document.getElementById("video");
+let model;
+let currentIndex = 0;
+let score = 0;
+let locked = false; // prevents double answering
+
+const items = [
+  {q:"⚽ Falling ball", a:"Physics"},
+  {q:"🌱 Plant growing", a:"Biology"},
+  {q:"🧪 Mixing chemicals", a:"Chemistry"},
+  {q:"🌍 Earth", a:"Earth & Space"},
+  {q:"🔥 Burning wood", a:"Chemistry"},
+  {q:"🐶 Dog", a:"Biology"},
+  {q:"🌙 Moon", a:"Earth & Space"},
+  {q:"🚗 Moving car", a:"Physics"},
+  {q:"💧 Water boiling", a:"Physics"},
+  {q:"🧬 DNA", a:"Biology"},
+  {q:"☁️ Clouds", a:"Earth & Space"},
+  {q:"🧪 Lab test", a:"Chemistry"},
+  {q:"🏀 Bouncing ball", a:"Physics"},
+  {q:"🌳 Tree", a:"Biology"},
+  {q:"🌋 Volcano", a:"Earth & Space"},
+  {q:"🧂 Salt dissolving", a:"Chemistry"},
+  {q:"🚀 Rocket", a:"Physics"},
+  {q:"🐟 Fish", a:"Biology"},
+  {q:"🌌 Stars", a:"Earth & Space"},
+  {q:"🧴 Liquid mixing", a:"Chemistry"}
+];
+
+function getOptions(correct){
+  const all = ["Physics","Chemistry","Biology","Earth & Space"];
+  let wrong = all.filter(x => x !== correct);
+  let randomWrong = wrong[Math.floor(Math.random()*wrong.length)];
+  return Math.random() > 0.5 ? [correct, randomWrong] : [randomWrong, correct];
+}
+
+let options;
+
+function showQuestion(){
+  document.getElementById("item").innerHTML =
+    items[currentIndex].q + "<br><br>A: " + options[0] + " | B: " + options[1];
+  locked = false;
+}
+
+async function startCamera(){
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    video.srcObject = stream;
+  } catch (err) {
+    document.getElementById("item").innerHTML = "❌ Camera not allowed!";
+  }
+}
+
+// Load model
+faceLandmarksDetection.load(
+  faceLandmarksDetection.SupportedPackages.mediapipeFacemesh
+).then(m => {
+  model = m;
+  options = getOptions(items[0].a);
+  showQuestion();
+  detect();
+});
+
+startCamera();
+
+async function detect(){
+  if(!model) return requestAnimationFrame(detect);
+
+  const faces = await model.estimateFaces({ input: video });
+
+  if(faces.length > 0 && !locked){
+    const leftEye = faces[0].scaledMesh[33];
+    const rightEye = faces[0].scaledMesh[263];
+
+    const diff = leftEye[1] - rightEye[1];
+
+    if(diff > 12){
+      choose(0);
+    }
+    else if(diff < -12){
+      choose(1);
+    }
+  }
+
+  requestAnimationFrame(detect);
+}
+
+function choose(index){
+  locked = true;
+
+  const selected = options[index];
+  const correct = items[currentIndex].a;
+
+  if(selected === correct){
+    document.getElementById("result").innerHTML = "✅ Correct!";
+    score++;
+  } else {
+    document.getElementById("result").innerHTML = "❌ Wrong! (" + correct + ")";
+  }
+
+  document.getElementById("score").innerHTML = "Score: " + score;
+
+  currentIndex++;
+
+  if(currentIndex < items.length){
+    options = getOptions(items[currentIndex].a);
+    setTimeout(showQuestion, 1500);
+  } else {
+    document.getElementById("item").innerHTML = "🎉 Finished!";
+  }
+}
+</script>
+
+</body>
+</html>
